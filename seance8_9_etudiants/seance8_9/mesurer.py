@@ -56,10 +56,14 @@ def surprises(modele, texte):
 
 
 if __name__ == "__main__":
+   #moteur est argv[1]
     modele = sys.argv[1]
     jeu = json.load(open("jeu_test.json", encoding="utf-8"))
+    #lancer les tests en parallele pour chaque demande du jeu de test, on utilise ThreadPoolExecutor pour lancer les tests en parallele
     with ThreadPoolExecutor(len(jeu)) as lot:
+        #on map chaque demande du jeu de test a la fonction demander qui va envoyer la demande au moteur et recuperer la reponse, on recupere le texte de la reponse et si le moteur a arrete ou pas
         sorties = list(lot.map(lambda d: demander(d["demande"], d["type"], modele), jeu))
+        #sorties est une liste de tuples (texte, arrete) pour chaque demande du jeu de test, texte est la reponse du moteur et arrete est un bool qui indique si le moteur a arrete ou pas
 
     for d, (texte, arrete) in zip(jeu, sorties):
         print(f"--- {d['type']}, {'arrêt seul' if arrete else 'SANS ARRÊT'}\n{d['demande'][:70]}\n{texte[:300]}\n")

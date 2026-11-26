@@ -3,7 +3,7 @@ import random
 import sys
 
 import torch
-from peft import LoraConfig, get_peft_model
+from peft import LoraConfig, get_peft_model # peft = parameter-efficient fine-tuning
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 MOTEUR, SORTIE = sys.argv[1], sys.argv[2]
@@ -13,8 +13,20 @@ moteur = AutoModelForCausalLM.from_pretrained(MOTEUR, torch_dtype=torch.bfloat16
 moteur.gradient_checkpointing_enable()
 moteur.enable_input_require_grads()
 
-moteur = get_peft_model(moteur, LoraConfig(r=8, target_modules=["q_proj", "v_proj"], task_type="CAUSAL_LM"))
+# Improved LoRA configuration
+moteur = get_peft_model(moteur, LoraConfig(
+    r=16,
+    lora_alpha=32,
+    lora_dropout=0.05,
+    target_modules=[
+        "q_proj", "k_proj", "v_proj", "o_proj",
+       
+    ],
+    task_type="CAUSAL_LM"
+))
+
 entraines = [p for p in moteur.parameters() if p.requires_grad]
+# p sont des tenseurs : qui ont des valeurs et des gradients
 for p in entraines:
     p.data = p.data.float()
 print("paramètres entraînés", sum(p.numel() for p in entraines))
@@ -24,15 +36,18 @@ def exemple(paire):
     demande = tokeniseur.apply_chat_template(
         [{"role": "user", "content": paire["demande"]}], tokenize=False, add_generation_prompt=True)
     ids_demande = tokeniseur(demande)["input_ids"]
+    # on doit masquer les tokens de la demande pour ne pas calculer la perte dessus
     ids = tokeniseur(demande + paire["reponse"] + "<|im_end|>")["input_ids"]
     cibles = [-100] * len(ids_demande) + ids[len(ids_demande):]
     return torch.tensor([ids]).cuda(), torch.tensor([cibles]).cuda()
 
 
 paires = json.load(open("paires.json", encoding="utf-8"))
-adam = torch.optim.AdamW(entraines, lr=2e-4)
+
+adam = torch.optim.AdamW(entraines, lr=1e-4)
+
 random.seed(0)
-for epoque in range(2):
+for epoque in range(5):
     random.shuffle(paires)
     pertes = []
     for paire in paires:

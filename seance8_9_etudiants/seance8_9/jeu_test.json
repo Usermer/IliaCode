@@ -3,6 +3,7 @@
   "type": "fonction",
   "demande": "Écris la fonction verifier_email(adresse) qui renvoie True si l'adresse contient un @ suivi plus loin d'un point.",
   "verification": "assert verifier_email('sara@ilia.ma')\nassert not verifier_email('sara@iliama')\nassert not verifier_email('sara.ilia.ma')"
+  
  },
  {
   "type": "fonction",
